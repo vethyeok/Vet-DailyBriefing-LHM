@@ -614,6 +614,87 @@
       color: #FECDD3;
     }
 
+    .logo-mode-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--brand-grad);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px -6px rgba(30,55,214,0.45);
+      flex-shrink: 0;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .logo-mode-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -6px rgba(30,55,214,0.55); }
+    .logo-mode-btn:active { transform: scale(0.95); }
+    .logo-mode-btn.paper-active {
+      background: linear-gradient(135deg, #0F172A 0%, #1E37D6 55%, #00B4B8 100%);
+      box-shadow: 0 6px 18px -6px rgba(15,23,42,0.55);
+    }
+    .paper-section-heading {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      margin: 0 0 10px;
+      line-height: 1.32;
+    }
+    .paper-abstract-body {
+      font-size: 16px;
+      line-height: 1.72;
+      color: var(--ink-body);
+      white-space: pre-line;
+      margin: 0 0 16px;
+    }
+    .paper-section-block {
+      padding: 20px 0;
+      border-top: 1px solid var(--border);
+    }
+    .paper-section-block.first-section {
+      padding-top: 20px;
+    }
+    .paper-section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: none;
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
+    }
+    .paper-section-label::before {
+      content: '';
+      width: 4px;
+      height: 14px;
+      border-radius: 99px;
+      background: var(--brand-grad);
+      flex-shrink: 0;
+    }
+    .paper-section-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+    }
+    .paper-section-body {
+      font-size: 15.5px;
+      line-height: 1.72;
+      color: var(--ink-body);
+      white-space: pre-line;
+      margin: 0;
+    }
+    .paper-empty-hint {
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
     .brand-title.secret-trigger {
       cursor: default;
       user-select: none;
@@ -1212,8 +1293,8 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-block" style="flex-direction:row; align-items:center; gap:10px;">
-        <div style="width:36px; height:36px; border-radius:12px; background:var(--brand-grad); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px -6px rgba(30,55,214,0.45); flex-shrink:0;" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="modeToggleLogoBtn" class="logo-mode-btn" type="button" title="수의학 데일리 브리핑 ↔ 수의학 임상 브리핑 전환" aria-label="브리핑 모드 전환 (데일리 / 임상 논문)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H16a1.5 1.5 0 0 1 1.5 1.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5.5Z"/>
             <path d="M17.5 9H19a1.5 1.5 0 0 1 1.5 1.5V18a2 2 0 0 1-2 2h-3"/>
             <rect x="7" y="7.5" width="4" height="3.5" rx="0.6" fill="#fff" stroke="none"/>
@@ -1222,7 +1303,7 @@
             <line x1="7" y1="13.8" x2="14.6" y2="13.8"/>
             <line x1="7" y1="16.5" x2="12.5" y2="16.5"/>
           </svg>
-        </div>
+        </button>
         <div class="brand-title secret-trigger" id="secretTitleTrigger">수의학 데일리 브리핑</div>
       </div>
 
@@ -1235,8 +1316,8 @@
           <span id="alarmBtnLabel">알림</span>
         </button>
         <div class="date-select-wrap">
-          <span>지난 브리핑</span>
-          <select id="headerDateSelect" class="pill-select tabular" aria-label="지난 브리핑 날짜 선택"></select>
+          <span id="headerSelectLabel">지난 브리핑</span>
+          <select id="headerDateSelect" class="pill-select tabular" aria-label="브리핑 선택"></select>
         </div>
       </div>
     </div>
@@ -1533,6 +1614,8 @@
     const BASE_W = 1080;
     const BASE_H = 1350;
     const ARCHIVE_KEY = 'vet_briefing_archive_v2';
+    const PAPER_ARCHIVE_KEY = 'vet_clinical_papers_v3';
+    const MODE_STORAGE_KEY = 'vet_briefing_mode_v1';
     const STYLE_KEY = 'vet_cardnews_style_v2';
     const SYNC_URL_KEY = 'vet_cardnews_sheet_url_v1';
     const SYNC_CFG_KEY = 'vet_cardnews_enc_cfg_v1';
@@ -1548,6 +1631,8 @@
     // 모든 기기·방문자 접속 즉시 자동 동기화하려면 아래 따옴표 안에 Google Sheets 공개 CSV URL을 넣으세요.
     // (비워두면 이 브라우저에 저장된 시트 연결이 있을 때만 자동 동기화됩니다.)
     const PUBLIC_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2mWW31YBQDQj39O90ZZALIJFs_WIuyUg1A2lewPIeH9HjOI32oIRVAwuIPqXOmtgw6oHX9tKQx9lD/pub?output=csv';
+    // Sheet2(수의학 임상 브리핑 논문 탭)를 웹에 게시(CSV)한 뒤 URL(&gid=시트2GID&single=true&output=csv)을 아래 따옴표에 넣으면 자동 동기화됩니다.
+    const PUBLIC_SHEET2_CSV_URL = '';
 
     // 관리자 숨김 메뉴 PIN (SHA-256 해시로 저장 — 평문 미노출)
     // 설정한 관리자 PIN의 SHA-256 해시입니다. 변경 시 콘솔에서 sha256('vet_lhm_admin_v1:' + '새PIN') 값으로 교체하세요.
@@ -1657,11 +1742,163 @@
 출처: 저널명 연도 · 연구 설계
 원문제목: Original English Title of the Paper.`;
 
+    const SAMPLE_PAPER_ARCHIVE = {
+      '2020-acvim-feline-cm': {
+            "paperKey": "2020-acvim-feline-cm",
+            "shortTitle": "ACVIM 고양이 심근병증",
+            "title": "고양이 심근병증 분류·진단·관리 합의문",
+            "subtitle": "표현형·A–D 병기 기반 진단 수치, 단계별 치료 및 예후 핵심 정리 (ACVIM 2020 Consensus)",
+            "field": "심장 · 내과",
+            "date": "2020.04",
+            "abstract": "ACVIM 2020 합의문은 고양이 심근병증을 표현형(HCM, RCM, DCM, ARVC, 미분류)과 병기(A–D)로 체계화했습니다. 진단의 표준은 심초음파이며, 좌심실 이완기 말 벽 두께(LVWT) <5 mm는 정상, ≥6 mm는 비대(HCM 표현형)로 판단합니다. 무증상(Stage B)은 좌심방 확장 등 위험 인자에 따라 B1(저위험)과 B2(고위험)로 나누어, B2부터 클로피도그렐(18.75 mg/cat PO q24h) 항혈전 예방을 권고하고 Stage C(심부전)에서는 푸로세미드(통상 0.5–2 mg/kg PO q8–12h)를 치료의 축으로 삼습니다.",
+            "sections": {
+                  "introduction": "고양이 심근병증은 일반 집단에서 약 15%, 노령묘에서는 최대 29%까지 보고되는 가장 흔한 심장질환이며, 울혈성 심부전(CHF), 동맥혈전색전증(ATE), 급사의 주요 원인입니다. 기존의 병인 중심 분류는 실제 임상 적용이 어려워, 구조와 기능에 기반한 표현형 분류와 위험도 중심 병기(A–D) 체계로 통합할 필요가 있었습니다.\n\nHCM이 심초음파에서 가장 흔한 표현형(약 60%)이며, RCM 및 미분류 심근병증이 20–30%를 차지합니다. 대부분은 잡종묘에서 발생하지만 Maine Coon, Ragdoll, British Shorthair, Persian, Bengal, Sphynx 등은 위험 품종으로 분류됩니다.",
+                  "methods": "ACVIM 전문의 패널이 기존 문헌과 전문가 합의를 통합해 표현형 정의, 진단 절차, A–D 병기별 치료·모니터링 전략을 제시했습니다.\n\n핵심 진단 및 감별 기준:\n· 심초음파(표준): 이완기 말 좌심실 벽 두께(LVWT) <5 mm는 정상, ≥6 mm는 심근비대(HCM 표현형), 5–6 mm는 경계 구간으로 해석합니다. 좌심방(LA) 확장이 CHF·ATE 위험을 나누는 핵심 지표이며, 문헌상 LA/Ao ≥1.5 또는 LA 직경 ≥16 mm 등을 기준으로 B1/B2 층화에 활용합니다.\n· 2차성 원인 배제: 혈청 갑상샘호르몬(T4) 검사와 전신혈압 측정을 반드시 시행해 갑상샘기능항진증·전신고혈압을 배제하고, 탈수·일시적 심근비후(TMT)·신생물 등도 감별합니다.\n· 바이오마커·청진: NT-proBNP는 무증상 고양이의 의뢰 여부를 가르는 보조 선별지표이고, cardiac troponin I(cTnI)는 심근 손상과 예후 평가에 유용하나 모두 심초음파를 대체하지 못합니다. 심잡음이 없어도 심근병증이 존재할 수 있어 청진만으로 배제해서는 안 됩니다.\n· 유전 검사: Maine Coon(MyBPC3-A31P, 보유율 35–42%)과 Ragdoll(MyBPC3-R820W)의 변이가 알려졌으나 음성 결과로 HCM을 배제할 수 없습니다.",
+                  "conclusion": "병기(A–D)별 표준 치료 및 관리 원칙:\n· Stage A(유전 소인·정상 심초음파): 치료는 불필요하며 정기 추적 관찰을 권고합니다.\n· Stage B1(무증상·저위험, 정상~경도 LA 확장): 일괄적인 예방적 약물투여는 권고되지 않으며, 정기 심초음파 재평가와 가정 내 수면 호흡수 모니터링을 진행합니다.\n· Stage B2(무증상·고위험, 중등도~중증 LA 확장·갤럽·부정맥 등): 클로피도그렐(18.75 mg/cat PO q24h, 1차 선택·FAT CAT 임상시험 기반) 항혈전 예방을 시행하고, 부정맥이 있을 때만 atenolol/sotalol 등을 검토합니다.\n· Stage C(현재·과거 CHF 또는 ATE): 푸로세미드(유지 통상 0.5–2 mg/kg PO q8–12h)와 클로피도그렐(18.75 mg/cat PO q24h)이 치료의 중심입니다. 급성기에는 울혈 완화와 스트레스 최소화가 최우선입니다.\n· Stage D(난치성 심부전): 전문의 협의 하에 이뇨제 용량·제형 조정과 보조 약물 조합을 검토합니다.",
+                  "discussion": "예후 및 임상적 한계:\n무증상 HCM의 5년 누적 심장 관련 사망률은 진단 연령과 무관하게 약 23%로 보고되며, 약 10년 장기 추적 시 15–25%가 심부전(CHF), 약 10%가 동맥혈전색전증(ATE)으로 진행합니다. 특히 급성 ATE로 내원한 고양이는 약 30–50%가 내원 시점에 사망하거나 안락사되는 매우 불량한 급성 예후를 보입니다.\n\n더 젊은 연령, 무증상 유지, 그리고 CHF 입원 치료 중 NT-proBNP 감소 폭이 크고 재검 시 심부전이 해소된 경우는 더 긴 생존 기간과 연관됩니다. 반면 피모벤단은 유출로 폐쇄(LVOTO)가 없는 심부전 등에서 보조적으로 논의되나, HCM+CHF 180일 무작위 임상시험에서 뚜렷한 이득이 확인되지 않아 일괄 적용 근거는 제한적입니다. 또한 합의문 자체도 체계적 문헌 검색 전략과 일부 권고의 근거수준(LOE) 부여 방식이 완전히 표준화되지 않았다는 점을 함께 고려해야 합니다."
+            },
+            "clinicalMeaning": "청진상 심잡음이 없더라도 위험 품종·갤럽 리듬·NT-proBNP 상승이 있으면 심초음파(LVWT ≥6 mm 및 LA 크기 확인)를 진행하고, 혈청 T4와 전신혈압으로 2차성 원인을 배제합니다. B1/B2로 층화해 B2부터 클로피도그렐(18.75 mg/cat PO q24h) 항혈전 예방과 보호자 수면 호흡수 모니터링을 시작하며, 급성 ATE의 치사율(30–50%)과 무증상 5년 심장 사망률(약 23%)을 보호자 상담에 투명하게 공유하는 것이 중요합니다.",
+            "finalJudgement": {
+                  "apply": [
+                        "심초음파에서 표현형과 병기(A–D, 특히 B1 vs B2) 및 LVWT·LA 크기를 의무기록에 명확히 구분해 기록합니다.",
+                        "심근병증 의심 시 혈청 T4와 전신혈압을 함께 확인해 2차성 원인을 배제합니다.",
+                        "Stage B2 이상 고위험군 및 ATE 기왕력 환자에게 클로피도그렐(18.75 mg/cat PO q24h) 1차 항혈전 예방을 검토합니다.",
+                        "Stage C 심부전 유지 시 푸로세미드(통상 0.5–2 mg/kg PO q8–12h)를 기본으로 하고 가정 내 수면 호흡수 추적을 안내합니다."
+                  ],
+                  "hold": [
+                        "청진상 심잡음이 없다는 이유만으로 심근병증을 배제하거나 고위험 환자의 심초음파를 생략하지 않습니다.",
+                        "NT-proBNP·cTnI 수치만으로 심초음파 진단과 병기 결정을 대체하지 않습니다.",
+                        "Stage B1 저위험 무증상 고양이에게 일괄적인 예방적 약물투여를 시작하거나, 근거가 제한적인 피모벤단을 모든 HCM+CHF 환자에게 일괄 적용하지 않습니다."
+                  ]
+            },
+            "evidenceLevel": "ACVIM 전문가 합의문 (2020)",
+            "authors": "V. Luis Fuentes et al. (ACVIM Consensus Statement Panel)",
+            "source": "J Vet Intern Med 2020 · 34(3):1062-1077",
+            "originalTitle": "ACVIM consensus statement guidelines for the classification, diagnosis, and management of cardiomyopathies in cats.",
+            "doi": "10.1111/jvim.15745",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/32243654/",
+            "cardSummary": {
+                  "abstract": "ACVIM 2020 합의문은 고양이 심근병증을 표현형(HCM·RCM·DCM·ARVC·미분류)과 병기(A–D)로 분류합니다.\n심초음파가 표준이며 무증상(B)을 B1/B2로 나눠 항혈전·모니터링 강도를 구분합니다.",
+                  "introduction": "일반 고양이 약 15%(노령묘 최대 29%)에서 보고되며 HCM 표현형이 약 60%로 가장 흔합니다.\nCHF·ATE·급사의 주요 원인이어서 병인 대신 구조·기능 중심 병기 체계로 통합했습니다.",
+                  "methods": "· LVWT: <5 mm 정상, ≥6 mm 비대 (5–6 mm 경계)\n· LA 확장: LA/Ao ≥1.5 또는 ≥16 mm 시 B2 고려\n· 2차성 배제: 혈청 T4 + 전신혈압 필수\n· NT-proBNP·cTnI·심잡음 부재만으로 배제 불가",
+                  "conclusion": "· A / B1: 약물 불필요, 정기 심초음파·호흡수 추적\n· B2: 클로피도그렐 18.75 mg/cat PO q24h\n· C: 푸로세미드 0.5–2 mg/kg PO q8–12h + 클로피도그렐\n· D: 전문의 협의 하 이뇨제·보조약 조정",
+                  "discussion": "· 무증상 HCM 5년 누적 심장 사망률 약 23%\n· 10년 추적: CHF 15–25%, ATE 약 10%\n· 급성 ATE 내원 사망·안락사율 30–50%\n· 피모벤단 일괄 적용은 근거 제한적",
+                  "clinicalMeaning": "심잡음이 없어도 위험군이면 심초음파(LVWT·LA)와 T4·혈압 검사를 진행하세요.\nB2부터 클로피도그렐 예방과 수면 호흡수 모니터링을 시작하고, 예후 수치를 보호자와 투명하게 공유합니다."
+            }
+      }
+    };
+
+    const PAPER_SECTION_DEFS = [
+      { key: 'introduction', label: 'Introduction', cardCategory: 'Introduction' },
+      { key: 'methods', label: 'Methods and Material', cardCategory: 'Methods and Material' },
+      { key: 'conclusion', label: 'Conclusion', cardCategory: 'Conclusion' },
+      { key: 'discussion', label: 'Discussion', cardCategory: 'Discussion' }
+    ];
+
+    function splitTextIntoCardChunks(text, maxChars = 255) {
+      const cleaned = String(text || '').replace(/\r/g, '').trim();
+      if (!cleaned) return [];
+      if (cleaned.length <= maxChars) return [cleaned];
+
+      const rawParts = cleaned.split(/\n\n+|(?<=[.!?다요])\s+/);
+      const chunks = [];
+      let buf = '';
+      for (const part of rawParts) {
+        const piece = part.trim();
+        if (!piece) continue;
+        if (!buf) {
+          if (piece.length <= maxChars) { buf = piece; }
+          else {
+            for (let i = 0; i < piece.length; i += maxChars) {
+              chunks.push(piece.slice(i, i + maxChars).trim());
+            }
+          }
+        } else if ((buf + ' ' + piece).length <= maxChars) {
+          buf += ' ' + piece;
+        } else {
+          chunks.push(buf);
+          if (piece.length <= maxChars) { buf = piece; }
+          else {
+            for (let i = 0; i < piece.length; i += maxChars) {
+              chunks.push(piece.slice(i, i + maxChars).trim());
+            }
+            buf = '';
+          }
+        }
+      }
+      if (buf) chunks.push(buf);
+      return chunks;
+    }
+
+    function paperToStudioIssue(p) {
+      if (!p) return null;
+      const cards = [];
+      const addSectionCards = (catLabel, heading, rawText) => {
+        const chunks = splitTextIntoCardChunks(rawText, 255);
+        chunks.forEach((chunk, idx) => {
+          const suffix = chunks.length > 1 ? ` (${idx + 1}/${chunks.length})` : '';
+          cards.push({
+            id: `${p.paperKey}_${catLabel}_${idx}`,
+            category: catLabel + suffix,
+            title: heading + suffix,
+            body: chunk,
+            detail: chunk,
+            clinicalMeaning: '',
+            source: p.source || '',
+            originalTitle: p.originalTitle || '',
+            doi: p.doi || '',
+            url: p.url || '',
+            authors: p.authors || '',
+            evidenceLevel: p.evidenceLevel || ''
+          });
+        });
+      };
+
+      const cs = p.cardSummary || {};
+      const pick = (key, fallback) => {
+        const v = cs[key];
+        return (v && String(v).trim()) ? String(v).trim() : fallback;
+      };
+      if (pick('abstract', p.abstract)) addSectionCards('Abstract', 'Abstract', pick('abstract', p.abstract));
+      const secs = p.sections || {};
+      PAPER_SECTION_DEFS.forEach((def) => {
+        const val = pick(def.key, secs[def.key]);
+        if (val && String(val).trim()) {
+          addSectionCards(def.cardCategory, def.label, val);
+        }
+      });
+      const cmVal = pick('clinicalMeaning', p.clinicalMeaning);
+      if (cmVal) {
+        addSectionCards('임상적 의미', '임상적 의미', cmVal);
+      }
+
+      return {
+        dateKey: p.paperKey,
+        isPaper: true,
+        cover: {
+          badge: '임상 브리핑',
+          title: p.title || p.shortTitle || '수의학 임상 브리핑',
+          date: p.subtitle || '',
+          focus: p.field || '',
+          focusPrefix: '분야: ',
+          listHeading: '브리핑 구성',
+          footerDate: p.source || p.date || '',
+          signature: 'DVM 이혁민'
+        },
+        cards,
+        finalJudgement: p.finalJudgement || { apply: [], hold: [] }
+      };
+    }
+
     let state = {
+      mode: 'daily', // 'daily' | 'paper'
       view: 'archive', // 'archive' | 'studio'
       dateKey: '2026-12-25',
+      paperKey: '2020-acvim-feline-cm',
       searchQuery: '',
+      paperSearchQuery: '',
       archive: JSON.parse(JSON.stringify(SAMPLE_ARCHIVE)),
+      paperArchive: JSON.parse(JSON.stringify(SAMPLE_PAPER_ARCHIVE)),
       style: Object.assign({}, DEFAULT_STYLE),
       activeIndex: 0,
       activeTab: 'paste'
@@ -1675,6 +1912,17 @@
           state.archive = parsed;
         }
       }
+      const savedPapers = localStorage.getItem(PAPER_ARCHIVE_KEY);
+      if (savedPapers) {
+        const parsedP = JSON.parse(savedPapers);
+        if (parsedP && typeof parsedP === 'object' && Object.keys(parsedP).length > 0) {
+          state.paperArchive = parsedP;
+        }
+      }
+      const savedMode = localStorage.getItem(MODE_STORAGE_KEY);
+      if (savedMode === 'paper' || savedMode === 'daily') {
+        state.mode = savedMode;
+      }
       const savedStyle = localStorage.getItem(STYLE_KEY);
       if (savedStyle) {
         state.style = Object.assign({}, DEFAULT_STYLE, JSON.parse(savedStyle));
@@ -1683,14 +1931,25 @@
 
     const allKeys = Object.keys(state.archive).sort().reverse();
     state.dateKey = allKeys[0] || '2026-12-25';
+    const allPaperKeys = Object.keys(state.paperArchive).sort().reverse();
+    state.paperKey = allPaperKeys[0] || '2020-acvim-feline-cm';
+
+    function currentPaper() {
+      return state.paperArchive[state.paperKey] || Object.values(state.paperArchive)[0] || null;
+    }
 
     function currentIssue() {
+      if (state.mode === 'paper') {
+        return paperToStudioIssue(currentPaper());
+      }
       return state.archive[state.dateKey] || Object.values(state.archive)[0];
     }
 
     function saveAll() {
       try {
         localStorage.setItem(ARCHIVE_KEY, JSON.stringify(state.archive));
+        localStorage.setItem(PAPER_ARCHIVE_KEY, JSON.stringify(state.paperArchive));
+        localStorage.setItem(MODE_STORAGE_KEY, state.mode);
         localStorage.setItem(STYLE_KEY, JSON.stringify(state.style));
       } catch (e) {}
     }
@@ -1856,11 +2115,59 @@
       return lines.join('\n');
     }
 
-    // ===== RENDER HEADER DATE DROPDOWN =====
+    function applyModeUI() {
+      const isPaper = state.mode === 'paper';
+      const titleEl = document.getElementById('secretTitleTrigger');
+      if (titleEl) titleEl.textContent = isPaper ? '수의학 임상 브리핑' : '수의학 데일리 브리핑';
+      const lblEl = document.getElementById('headerSelectLabel');
+      if (lblEl) lblEl.textContent = isPaper ? '논문 검색' : '지난 브리핑';
+      const logoBtn = document.getElementById('modeToggleLogoBtn');
+      if (logoBtn) logoBtn.classList.toggle('paper-active', isPaper);
+      const searchEl = document.getElementById('archiveSearchInput');
+      if (searchEl) {
+        searchEl.placeholder = isPaper
+          ? '논문 브리핑 검색 (제목, 분야, 주제, 저자, DOI 등)'
+          : '지난 브리핑 검색 (질환명, 약물명, 저자, DOI, 과목 등)';
+        searchEl.value = isPaper ? state.paperSearchQuery : state.searchQuery;
+      }
+      document.title = isPaper ? '수의학 임상 브리핑' : '수의학 데일리 브리핑';
+    }
+
+    function toggleBriefingMode() {
+      state.mode = state.mode === 'daily' ? 'paper' : 'daily';
+      state.activeIndex = 0;
+      saveAll();
+      applyModeUI();
+      renderHeaderDates();
+      if (state.view === 'archive') {
+        renderArchiveReader();
+      } else {
+        document.getElementById('pasteInput').value = serializeCurrentToText();
+        syncStudioEditors();
+        renderStudio();
+      }
+      showToast(state.mode === 'paper' ? '수의학 임상 브리핑으로 전환했습니다.' : '수의학 데일리 브리핑으로 전환했습니다.');
+    }
+
+    // ===== RENDER HEADER DATE / PAPER DROPDOWN =====
     function renderHeaderDates() {
       const sel = document.getElementById('headerDateSelect');
-      const keys = Object.keys(state.archive).sort().reverse();
       sel.innerHTML = '';
+      if (state.mode === 'paper') {
+        const keys = Object.keys(state.paperArchive).sort().reverse();
+        sel.setAttribute('aria-label', '논문 브리핑 선택');
+        keys.forEach((k) => {
+          const p = state.paperArchive[k];
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = (p && p.shortTitle) ? p.shortTitle : k;
+          if (k === state.paperKey) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        return;
+      }
+      sel.setAttribute('aria-label', '지난 브리핑 날짜 선택');
+      const keys = Object.keys(state.archive).sort().reverse();
       keys.forEach((k, idx) => {
         const opt = document.createElement('option');
         opt.value = k;
@@ -1868,7 +2175,6 @@
         if (k === state.dateKey) opt.selected = true;
         sel.appendChild(opt);
       });
-
     }
 
     // ===== KOREAN STOPWORD FILTER & TURQUOISE HIGHLIGHT =====
@@ -1919,9 +2225,152 @@
       return safe.replace(re, '<mark class="search-hl">$1</mark>');
     }
 
+    function renderPaperEntryHtml(p, tokens) {
+      if (!p) return '<div class="empty-state">저장된 논문 브리핑이 없습니다.</div>';
+      const secs = p.sections || {};
+      const doiHtml = p.doi
+        ? (p.url
+            ? ` · <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">DOI ${highlightHtml(p.doi, tokens)}</a>`
+            : ` · DOI ${highlightHtml(p.doi, tokens)}`)
+        : (p.url ? ` · <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">원문 링크</a>` : '');
+
+      const headHtml = `
+        <div class="issue-head">
+          <div>
+            <div class="issue-date">${highlightHtml(p.title || p.shortTitle || '', tokens)}</div>
+            ${p.subtitle ? `<div class="issue-focus">${highlightHtml(p.subtitle, tokens)}</div>` : ''}
+          </div>
+        </div>
+        <div class="grad-rule"></div>
+        <section class="article-block" style="padding-bottom:14px;">
+          <div class="article-cat-row">
+            <div class="cat-marker">${highlightHtml(p.field || '임상 논문', tokens)}</div>
+          </div>
+          <h2 class="paper-section-heading">Abstract</h2>
+          <p class="paper-abstract-body">${highlightHtml(p.abstract || '', tokens)}</p>
+        </section>
+      `;
+
+      const sectionsHtml = PAPER_SECTION_DEFS.map((def, idx) => {
+        const body = secs[def.key] || '';
+        if (!String(body).trim()) return '';
+        return `
+          <section class="paper-section-block${idx === 0 ? ' first-section' : ''}">
+            <div class="paper-section-label">${escapeHtml(def.label)}</div>
+            <p class="paper-section-body">${highlightHtml(body, tokens)}</p>
+          </section>
+        `;
+      }).join('');
+
+      const meaningHtml = p.clinicalMeaning
+        ? `<div class="clinical-callout" style="margin-top:16px;"><strong>임상적 의미 —</strong> ${highlightHtml(p.clinicalMeaning, tokens)}</div>`
+        : '';
+
+      const metaHtml = `
+        <div class="meta-block" style="margin-top:14px; margin-bottom:6px;">
+          ${p.source ? `<div><b>출처 —</b> ${highlightHtml(p.source, tokens)}${doiHtml}</div>` : ''}
+          ${p.originalTitle ? `<div><b>원제 —</b> <i>${highlightHtml(p.originalTitle, tokens)}</i></div>` : ''}
+          ${p.evidenceLevel ? `<div><b>근거 수준 —</b> ${highlightHtml(p.evidenceLevel, tokens)}</div>` : ''}
+          ${p.authors ? `<div><b>저자 —</b> ${highlightHtml(p.authors, tokens)}</div>` : ''}
+        </div>
+      `;
+
+      let judgeHtml = '';
+      if (p.finalJudgement && ((p.finalJudgement.apply && p.finalJudgement.apply.length) || (p.finalJudgement.hold && p.finalJudgement.hold.length))) {
+        const applyItems = (p.finalJudgement.apply || []).map((t) => `<li>${highlightHtml(t, tokens)}</li>`).join('');
+        const holdItems = (p.finalJudgement.hold || []).map((t) => `<li>${highlightHtml(t, tokens)}</li>`).join('');
+        judgeHtml = `
+          <section class="judgement-section">
+            <div class="judgement-heading">최종 임상 판단</div>
+            <div class="judgement-grid">
+              <div class="judge-card apply">
+                <div class="judge-title">오늘부터 적용할 사항</div>
+                <ul>${applyItems}</ul>
+              </div>
+              <div class="judge-card hold">
+                <div class="judge-title">아직 표준치료를 변경해서는 안 되는 사항</div>
+                <ul>${holdItems}</ul>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      return headHtml + sectionsHtml + meaningHtml + metaHtml + judgeHtml;
+    }
+
     // ===== RENDER ARCHIVE READER =====
     function renderArchiveReader() {
       const card = document.getElementById('archiveReaderCard');
+
+      if (state.mode === 'paper') {
+        const rawPQ = (state.paperSearchQuery || '').trim();
+        document.getElementById('clearSearchBtn').classList.toggle('hidden', !rawPQ);
+        if (rawPQ) {
+          const tokens = extractSearchTokens(rawPQ);
+          if (!tokens.length) {
+            card.innerHTML = `<div class="empty-state"><strong>"${escapeHtml(rawPQ)}"</strong>은(는) 검색에서 제외되는 일반 표현입니다.<br />논문 제목, 분야, 주제, 저자, DOI 등으로 검색해 주세요.</div>`;
+            return;
+          }
+          const matches = [];
+          Object.keys(state.paperArchive).sort().reverse().forEach((pk) => {
+            const p = state.paperArchive[pk];
+            if (!p) return;
+            const s = p.sections || {};
+            const hay = [
+              p.shortTitle, p.title, p.subtitle, p.field, p.abstract,
+              s.introduction, s.methods, s.conclusion, s.discussion,
+              p.clinicalMeaning, p.source, p.originalTitle, p.authors, p.doi, p.evidenceLevel, pk
+            ].join(' ').toLowerCase();
+            if (tokens.every((t) => hay.includes(t))) matches.push(p);
+          });
+          if (!matches.length) {
+            card.innerHTML = `<div class="empty-state"><strong>"${escapeHtml(rawPQ)}"</strong>에 대한 논문 브리핑 검색 결과가 없습니다.</div>`;
+            return;
+          }
+          const resultHead = `
+            <div class="issue-head">
+              <div>
+                <div class="issue-date tabular">논문 검색 결과 ${matches.length}건</div>
+                <div class="issue-focus">적용 키워드: ${tokens.map((t) => `<mark class="search-hl">${escapeHtml(t)}</mark>`).join(' ')}</div>
+              </div>
+            </div>
+            <div class="grad-rule"></div>
+          `;
+          const listHtml = matches.map((p) => {
+            const doiHtml = p.doi && p.url ? ` · <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">DOI ${highlightHtml(p.doi, tokens)}</a>` : '';
+            return `
+              <section class="article-block">
+                <div class="article-cat-row">
+                  <div class="cat-marker">${highlightHtml(p.field || '임상 논문', tokens)}</div>
+                  <button type="button" class="btn btn-soft btn-sm paper-open-btn" data-paper-key="${escapeHtml(p.paperKey)}">전문 보기</button>
+                </div>
+                <h2 class="article-title">${highlightHtml(p.title || p.shortTitle, tokens)}</h2>
+                ${p.subtitle ? `<div class="issue-focus" style="margin:-4px 0 10px;">${highlightHtml(p.subtitle, tokens)}</div>` : ''}
+                <p class="article-body">${highlightHtml(p.abstract || '', tokens)}</p>
+                <div class="meta-block">
+                  ${p.source ? `<div><b>출처 —</b> ${highlightHtml(p.source, tokens)}${doiHtml}</div>` : ''}
+                </div>
+              </section>
+            `;
+          }).join('');
+          card.innerHTML = resultHead + listHtml;
+          card.querySelectorAll('.paper-open-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.paperKey = btn.dataset.paperKey;
+              state.paperSearchQuery = '';
+              document.getElementById('archiveSearchInput').value = '';
+              renderHeaderDates();
+              renderArchiveReader();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+          });
+          return;
+        }
+        card.innerHTML = renderPaperEntryHtml(currentPaper());
+        return;
+      }
+
       const rawQ = state.searchQuery.trim();
       document.getElementById('clearSearchBtn').classList.toggle('hidden', !rawQ);
 
@@ -2151,30 +2600,38 @@
       const footerTextY = cardY + cardH - 68;
 
       if (index === 0) {
-        let y = cardY + 124;
+        let y = issue.isPaper ? cardY + 170 : cardY + 124;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.font = `800 86px ${fontStack}`;
+        const isPaperIssue = Boolean(issue.isPaper);
+        const titleFontPx = isPaperIssue ? 66 : 86;
+        const titleLineH = isPaperIssue ? 84 : 106;
+        ctx.font = `800 ${titleFontPx}px ${fontStack}`;
         const coverTitleLines = wrapKoreanLines(ctx, issue.cover.title || '수의학 데일리 브리핑', contentW);
-        const titleGrad = ctx.createLinearGradient(contentX, y, contentX + contentW * 0.85, y + coverTitleLines.length * 104);
+        const titleGrad = ctx.createLinearGradient(contentX, y, contentX + contentW * 0.85, y + coverTitleLines.length * titleLineH);
         titleGrad.addColorStop(0, '#1E37D6');
         titleGrad.addColorStop(0.58, '#008DB8');
         titleGrad.addColorStop(1, '#00B4B8');
         ctx.fillStyle = titleGrad;
         coverTitleLines.forEach((line) => {
           ctx.fillText(line, contentX, y);
-          y += 106;
+          y += titleLineH;
         });
 
         y += 14;
-        ctx.font = `700 42px ${fontStack}`;
+        ctx.font = `700 ${isPaperIssue ? 32 : 42}px ${fontStack}`;
         ctx.fillStyle = '#1E37D6';
-        ctx.fillText(issue.cover.date || '', contentX, y);
-        y += 62;
+        const subLines = wrapKoreanLines(ctx, issue.cover.date || '', contentW);
+        subLines.forEach((sline) => {
+          ctx.fillText(sline, contentX, y);
+          y += isPaperIssue ? 44 : 62;
+        });
+        if (isPaperIssue) y += 12;
 
         ctx.font = `500 32px ${fontStack}`;
         ctx.fillStyle = '#64748B';
-        ctx.fillText(`오늘의 집중 과목: ${issue.cover.focus || ''}`, contentX, y);
+        const focusPrefix = issue.cover.focusPrefix || '오늘의 집중 과목: ';
+        ctx.fillText(`${focusPrefix}${issue.cover.focus || ''}`, contentX, y);
         y += 74;
 
         drawRoundRect(ctx, contentX, y, contentW, 10, 999);
@@ -2182,35 +2639,59 @@
         ctx.fill();
         y += 68;
 
-        ctx.font = `800 36px ${fontStack}`;
-        ctx.fillStyle = '#0F172A';
-        ctx.fillText('오늘의 핵심', contentX, y);
-        y += 68;
-
-        const availH = footerLineY - y - 24;
-        const step = Math.min(92, Math.max(66, availH / Math.max(issue.cards.length, 1)));
-        issue.cards.forEach((c, i) => {
-          const midY = y + i * step + 22;
-          const isEven = i % 2 === 1;
-          ctx.beginPath();
-          ctx.arc(contentX + 24, midY, 24, 0, Math.PI * 2);
-          ctx.fillStyle = isEven ? '#E6F9FA' : '#EEF2FF';
-          ctx.fill();
-          ctx.font = `800 22px ${fontStack}`;
-          ctx.fillStyle = isEven ? '#008DB8' : '#1E37D6';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(String(i + 1).padStart(2, '0'), contentX + 24, midY + 1);
-
-          ctx.textAlign = 'left';
-          ctx.font = `600 32px ${fontStack}`;
+        if (!isPaperIssue) {
+          ctx.font = `800 36px ${fontStack}`;
           ctx.fillStyle = '#0F172A';
-          let label = c.title || '';
-          const maxW = contentW - 72;
-          while (ctx.measureText(label).width > maxW && label.length > 2) label = label.slice(0, -1);
-          if (label !== (c.title || '')) label = label.trim() + '…';
-          ctx.fillText(label, contentX + 68, midY + 1);
-        });
+          ctx.fillText(issue.cover.listHeading || '오늘의 핵심', contentX, y);
+          y += 68;
+
+          const availH = footerLineY - y - 24;
+          const step = Math.min(92, Math.max(66, availH / Math.max(issue.cards.length, 1)));
+          issue.cards.forEach((c, i) => {
+            const midY = y + i * step + 22;
+            const isEven = i % 2 === 1;
+            ctx.beginPath();
+            ctx.arc(contentX + 24, midY, 24, 0, Math.PI * 2);
+            ctx.fillStyle = isEven ? '#E6F9FA' : '#EEF2FF';
+            ctx.fill();
+            ctx.font = `800 22px ${fontStack}`;
+            ctx.fillStyle = isEven ? '#008DB8' : '#1E37D6';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(i + 1).padStart(2, '0'), contentX + 24, midY + 1);
+
+            ctx.textAlign = 'left';
+            ctx.font = `600 32px ${fontStack}`;
+            ctx.fillStyle = '#0F172A';
+            let label = c.title || '';
+            const maxW = contentW - 72;
+            while (ctx.measureText(label).width > maxW && label.length > 2) label = label.slice(0, -1);
+            if (label !== (c.title || '')) label = label.trim() + '…';
+            ctx.fillText(label, contentX + 68, midY + 1);
+          });
+        } else {
+          // Paper cover: compact vertical layout without TOC list or top badge
+          const refPaper = currentPaper();
+          if (refPaper && refPaper.originalTitle) {
+            ctx.font = `italic 500 28px ${fontStack}`;
+            ctx.fillStyle = '#64748B';
+            const origLines = wrapKoreanLines(ctx, refPaper.originalTitle, contentW).slice(0, 4);
+            origLines.forEach((ol) => {
+              ctx.fillText(ol, contentX, y);
+              y += 42;
+            });
+            y += 22;
+          }
+          if (refPaper && refPaper.authors) {
+            ctx.font = `600 26px ${fontStack}`;
+            ctx.fillStyle = '#475569';
+            const aLines = wrapKoreanLines(ctx, refPaper.authors, contentW).slice(0, 2);
+            aLines.forEach((al) => {
+              ctx.fillText(al, contentX, y);
+              y += 38;
+            });
+          }
+        }
 
         ctx.beginPath();
         ctx.moveTo(contentX, footerLineY);
@@ -2575,9 +3056,16 @@
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
+    document.getElementById('modeToggleLogoBtn').addEventListener('click', toggleBriefingMode);
+
     document.getElementById('headerDateSelect').addEventListener('change', (e) => {
-      state.dateKey = e.target.value;
-      state.searchQuery = '';
+      if (state.mode === 'paper') {
+        state.paperKey = e.target.value;
+        state.paperSearchQuery = '';
+      } else {
+        state.dateKey = e.target.value;
+        state.searchQuery = '';
+      }
       document.getElementById('archiveSearchInput').value = '';
       state.activeIndex = 0;
       if (state.view === 'archive') renderArchiveReader();
@@ -2585,12 +3073,20 @@
     });
 
     document.getElementById('archiveSearchInput').addEventListener('input', (e) => {
-      state.searchQuery = e.target.value;
+      if (state.mode === 'paper') {
+        state.paperSearchQuery = e.target.value;
+      } else {
+        state.searchQuery = e.target.value;
+      }
       renderArchiveReader();
     });
 
     document.getElementById('clearSearchBtn').addEventListener('click', () => {
-      state.searchQuery = '';
+      if (state.mode === 'paper') {
+        state.paperSearchQuery = '';
+      } else {
+        state.searchQuery = '';
+      }
       document.getElementById('archiveSearchInput').value = '';
       renderArchiveReader();
     });
@@ -3067,18 +3563,62 @@
 
     updateAlarmUI();
 
+    async function fetchAndMergePaperCsv(url) {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const csvText = await res.text();
+      const rows = parseCsvRows(csvText);
+      if (rows.length < 2) return 0;
+      const headers = rows[0].map((h) => String(h || '').trim());
+      const jsonIdx = headers.findIndex((h) => h.toLowerCase() === 'jsonpayload');
+      const keyIdx = headers.findIndex((h) => h.toLowerCase() === 'paperkey');
+      const shortIdx = headers.findIndex((h) => h.toLowerCase() === 'shorttitle');
+      if (jsonIdx < 0) return 0;
+      let merged = 0;
+      for (let i = 1; i < rows.length; i++) {
+        const raw = rows[i][jsonIdx];
+        if (!raw) continue;
+        try {
+          const obj = JSON.parse(raw);
+          const pk = String(obj.paperKey || (keyIdx >= 0 ? rows[i][keyIdx] : '') || '').trim();
+          if (!pk) continue;
+          if (!obj.paperKey) obj.paperKey = pk;
+          if (!obj.shortTitle && shortIdx >= 0 && rows[i][shortIdx]) obj.shortTitle = String(rows[i][shortIdx]).trim();
+          state.paperArchive[pk] = obj;
+          merged++;
+        } catch (e) {}
+      }
+      if (merged > 0) {
+        const keys = Object.keys(state.paperArchive).sort().reverse();
+        if (!state.paperArchive[state.paperKey]) state.paperKey = keys[0];
+        saveAll();
+        if (state.mode === 'paper') {
+          renderHeaderDates();
+          if (state.view === 'archive') renderArchiveReader();
+        }
+      }
+      return merged;
+    }
+
     // Auto-sync on load (PUBLIC_SHEET_CSV_URL first, then remembered URL)
     function autoSyncOnLoad() {
       const target = (typeof PUBLIC_SHEET_CSV_URL === 'string' && PUBLIC_SHEET_CSV_URL.startsWith('https://'))
         ? PUBLIC_SHEET_CSV_URL
         : getSavedSheetUrl();
-      if (!target) return;
-      fetchAndMergeCsv(target).then((n) => {
-        if (n > 0) showToast(`최신 브리핑 ${n}건을 자동 동기화했습니다.`);
-      }).catch(() => {});
+      if (target) {
+        fetchAndMergeCsv(target).then((n) => {
+          if (n > 0 && state.mode === 'daily') showToast(`최신 브리핑 ${n}건을 자동 동기화했습니다.`);
+        }).catch(() => {});
+      }
+      if (typeof PUBLIC_SHEET2_CSV_URL === 'string' && PUBLIC_SHEET2_CSV_URL.startsWith('https://')) {
+        fetchAndMergePaperCsv(PUBLIC_SHEET2_CSV_URL).then((n) => {
+          if (n > 0 && state.mode === 'paper') showToast(`임상 논문 브리핑 ${n}건을 자동 동기화했습니다.`);
+        }).catch(() => {});
+      }
     }
 
     // Init
+    applyModeUI();
     renderHeaderDates();
     renderArchiveReader();
     syncStyleInputs();
