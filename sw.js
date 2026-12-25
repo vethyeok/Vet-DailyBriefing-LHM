@@ -1,9 +1,10 @@
-const CACHE_NAME = 'vet-dailybriefing-lhm-v1';
+const CACHE_NAME = 'vet-dailybriefing-lhm-v2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
+  './badge-96.png',
   './icon-512.png',
   './icon-maskable-512.png',
   './apple-touch-icon.png'
@@ -54,7 +55,7 @@ self.addEventListener('message', (event) => {
     self.registration.showNotification(title, {
       body,
       icon: './icon-192.png',
-      badge: './icon-192.png',
+      badge: './badge-96.png',
       tag: 'vet-daily-briefing',
       renotify: true,
       data: { url: './' }

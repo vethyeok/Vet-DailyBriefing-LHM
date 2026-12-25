@@ -2746,7 +2746,7 @@
       if (navigator.serviceWorker && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({ type: 'SHOW_BRIEFING_NOTIF', title, body });
       } else if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(title, { body, icon: './icon-192.png' });
+        new Notification(title, { body, icon: './icon-192.png', badge: './badge-96.png' });
       }
     }
 
