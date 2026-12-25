@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vet-dailybriefing-lhm-v2';
+const CACHE_NAME = 'vet-dailybriefing-lhm-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -30,11 +30,31 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
   // Always bypass cache for live Google Sheets CSV sync
   if (url.hostname.includes('google.com') || url.hostname.includes('googleusercontent.com')) {
     event.respondWith(fetch(req));
     return;
   }
+
+  // Network-first for HTML / navigation so updates appear immediately on mobile
+  const accept = req.headers.get('accept') || '';
+  if (req.mode === 'navigate' || accept.includes('text/html') || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first for static assets (icons, manifest)
   event.respondWith(
     caches.match(req).then((cached) =>
       cached || fetch(req).then((res) => {
