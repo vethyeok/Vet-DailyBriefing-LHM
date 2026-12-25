@@ -619,6 +619,19 @@
       user-select: none;
     }
 
+    /* Search Keyword Turquoise Highlight */
+    mark.search-hl {
+      background: #E6F9FA;
+      color: #007799;
+      border: 1px solid rgba(0, 180, 184, 0.36);
+      border-radius: 6px;
+      padding: 1px 5px;
+      font-weight: 700;
+      font-style: normal;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
     .empty-state {
       text-align: center;
       padding: 48px 20px;
@@ -1321,7 +1334,16 @@
     const SYNC_CFG_KEY = 'vet_cardnews_enc_cfg_v1';
 
     // GitHub Pages 배포 시 'PIN 암호화' 도구로 생성한 객체를 아래 null 자리에 붙여넣으세요.
-    const ENCRYPTED_SHEET_CONFIG = null;
+    const ENCRYPTED_SHEET_CONFIG = {
+  "v": 1,
+  "salt": "MER0OJNw3cyoHSAHpSaADg==",
+  "iv": "LmoCY0lo3X8/Lixw",
+  "data": "9eH921auu7/7amNzSieRXETbgK+RAM7CsGPDAAa66F6kdm9wSL53amBSzJr78D+ul/jmHch+/gMceFQ6VjIPA3RAJ103uIabWVmw/QGDaeaFIKepq2HU9RLjrvDjXUGUAuxfJxG+ogZAXByOVQG/BCp9N3NFtSp/ikDqBrsYCaIiUvfp+8K44DIWWl8UuCMmUq3oHFeDPwUXiHsyhF4="
+};
+
+    // 모든 기기·방문자 접속 즉시 자동 동기화하려면 아래 따옴표 안에 Google Sheets 공개 CSV URL을 넣으세요.
+    // (비워두면 이 브라우저에 저장된 시트 연결이 있을 때만 자동 동기화됩니다.)
+    const PUBLIC_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS2mWW31YBQDQj39O90ZZALIJFs_WIuyUg1A2lewPIeH9HjOI32oIRVAwuIPqXOmtgw6oHX9tKQx9lD/pub?output=csv';
 
     // 관리자 숨김 메뉴 PIN (SHA-256 해시로 저장 — 평문 미노출)
     // 설정한 관리자 PIN의 SHA-256 해시입니다. 변경 시 콘솔에서 sha256('vet_lhm_admin_v1:' + '새PIN') 값으로 교체하세요.
@@ -1645,25 +1667,79 @@
 
     }
 
+    // ===== KOREAN STOPWORD FILTER & TURQUOISE HIGHLIGHT =====
+    const KO_STOPWORDS = new Set([
+      '습니다', '었습니다', '였습니다', '았습니다', '했습니다', '됐습니다', '되었습니다',
+      '입니다', '합니다', '됩니다', '있습니다', '없습니다', '같습니다', '높습니다', '낮습니다',
+      '봅니다', '됩니다', '했습니다', '었다', '였다', '했다', '됐다', '이다', '있다', '없다',
+      '하였다', '되었다', '한다', '된다', '있는', '없는', '하는', '되는', '하며', '하여', '하고',
+      '그리고', '그러나', '하지만', '따라서', '또한', '대한', '대해', '통해', '위한', '위해',
+      '경우', '때문', '관련', '대부분', '이상', '이하', '에서', '으로', '에게', '까지', '부터',
+      '보다', '처럼', '같이', '은', '는', '이', '가', '을', '를', '의', '에', '와', '과', '도',
+      '만', '로', '며', '고', '기', '것', '수', '등', '및', '중', '간', '더', '잘', '못', '안'
+    ]);
+
+    function extractSearchTokens(rawQuery) {
+      const parts = String(rawQuery || '').trim().split(/\s+/).filter(Boolean);
+      const tokens = [];
+      const seen = new Set();
+      parts.forEach((p) => {
+        const lower = p.toLowerCase();
+        if (KO_STOPWORDS.has(lower)) return;
+        // Skip pure Korean single-character particles/syllables
+        if (/^[가-힣]$/.test(lower)) return;
+        // Strip common trailing endings/particles if stem remains >= 2 chars
+        let stem = lower;
+        const suffixMatch = lower.match(/^([가-힣a-z0-9]{2,}?)(?:습니다|었습니다|였습니다|았습니다|입니다|합니다|됩니다|에서|으로|에게|까지|부터|은|는|이|가|을|를|의|에|와|과|도|만|로)$/);
+        if (suffixMatch && suffixMatch[1].length >= 2) {
+          stem = suffixMatch[1];
+        }
+        if (KO_STOPWORDS.has(stem)) return;
+        if (!seen.has(stem)) {
+          seen.add(stem);
+          tokens.push(stem);
+        }
+      });
+      return tokens;
+    }
+
+    function escapeRegExp(s) {
+      return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function highlightHtml(rawText, tokens) {
+      const safe = escapeHtml(rawText);
+      if (!tokens || !tokens.length) return safe;
+      const sorted = [...tokens].sort((a, b) => b.length - a.length).map(escapeRegExp);
+      const re = new RegExp(`(${sorted.join('|')})`, 'gi');
+      return safe.replace(re, '<mark class="search-hl">$1</mark>');
+    }
+
     // ===== RENDER ARCHIVE READER =====
     function renderArchiveReader() {
       const card = document.getElementById('archiveReaderCard');
-      const q = state.searchQuery.trim().toLowerCase();
-      document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+      const rawQ = state.searchQuery.trim();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !rawQ);
 
-      if (q) {
-        // Cross-date search across all archived briefings
+      if (rawQ) {
+        const tokens = extractSearchTokens(rawQ);
+        if (!tokens.length) {
+          card.innerHTML = `<div class="empty-state"><strong>"${escapeHtml(rawQ)}"</strong>은(는) 조사·어미 등 검색에서 제외되는 일반 표현입니다.<br />질환명, 약물명, 저자, DOI 등 핵심 키워드로 검색해 주세요.</div>`;
+          return;
+        }
+
+        // Cross-date search requiring ALL meaningful tokens to match
         const matches = [];
         Object.keys(state.archive).sort().reverse().forEach((dk) => {
           const issue = state.archive[dk];
           issue.cards.forEach((c) => {
-            const hay = [c.category, c.title, c.body, c.detail, c.clinicalMeaning, c.source, c.originalTitle, c.authors, c.doi, dk].join(' ').toLowerCase();
-            if (hay.includes(q)) matches.push({ dateKey: dk, item: c });
+            const hay = [c.category, c.title, c.body, c.detail, c.clinicalMeaning, c.source, c.originalTitle, c.evidenceLevel, c.authors, c.doi, dk].join(' ').toLowerCase();
+            if (tokens.every((t) => hay.includes(t))) matches.push({ dateKey: dk, item: c });
           });
         });
 
         if (!matches.length) {
-          card.innerHTML = `<div class="empty-state"><strong>"${escapeHtml(state.searchQuery)}"</strong>에 대한 브리핑 검색 결과가 없습니다.</div>`;
+          card.innerHTML = `<div class="empty-state"><strong>"${escapeHtml(rawQ)}"</strong>에 대한 브리핑 검색 결과가 없습니다.</div>`;
           return;
         }
 
@@ -1671,12 +1747,12 @@
           <div class="issue-head">
             <div>
               <div class="issue-date tabular">검색 결과 ${matches.length}건</div>
-              <div class="issue-focus">검색어: ${escapeHtml(state.searchQuery)}</div>
+              <div class="issue-focus">적용 키워드: ${tokens.map((t) => `<mark class="search-hl">${escapeHtml(t)}</mark>`).join(' ')}</div>
             </div>
           </div>
           <div class="grad-rule"></div>
         `;
-        const itemsHtml = matches.map((m) => renderArticleHtml(m.item, m.dateKey)).join('');
+        const itemsHtml = matches.map((m) => renderArticleHtml(m.item, m.dateKey, tokens)).join('');
         card.innerHTML = headerHtml + itemsHtml;
         return;
       }
@@ -1721,28 +1797,28 @@
       card.innerHTML = headHtml + articlesHtml + judgeHtml;
     }
 
-    function renderArticleHtml(c, dateTag) {
+    function renderArticleHtml(c, dateTag, tokens) {
       const bodyText = c.detail && c.detail.trim() ? c.detail : c.body;
       const doiHtml = c.doi
         ? (c.url
-            ? ` · <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer">DOI ${escapeHtml(c.doi)}</a>`
-            : ` · DOI ${escapeHtml(c.doi)}`)
+            ? ` · <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer">DOI ${highlightHtml(c.doi, tokens)}</a>`
+            : ` · DOI ${highlightHtml(c.doi, tokens)}`)
         : (c.url ? ` · <a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer">원문 링크</a>` : '');
 
       return `
         <section class="article-block">
           <div class="article-cat-row">
-            <div class="cat-marker">${escapeHtml(c.category || '임상')}</div>
+            <div class="cat-marker">${highlightHtml(c.category || '임상', tokens)}</div>
             ${dateTag ? `<span class="article-date-tag tabular">${escapeHtml(dateTag)}</span>` : ''}
           </div>
-          <h2 class="article-title">${escapeHtml(c.title)}</h2>
-          <p class="article-body">${escapeHtml(bodyText)}</p>
-          ${c.clinicalMeaning ? `<div class="clinical-callout"><strong>임상적 의미 —</strong> ${escapeHtml(c.clinicalMeaning)}</div>` : ''}
+          <h2 class="article-title">${highlightHtml(c.title, tokens)}</h2>
+          <p class="article-body">${highlightHtml(bodyText, tokens)}</p>
+          ${c.clinicalMeaning ? `<div class="clinical-callout"><strong>임상적 의미 —</strong> ${highlightHtml(c.clinicalMeaning, tokens)}</div>` : ''}
           <div class="meta-block">
-            ${c.source ? `<div><b>출처 —</b> ${escapeHtml(c.source)}${doiHtml}</div>` : ''}
-            ${c.originalTitle ? `<div><b>원제 —</b> <i>${escapeHtml(c.originalTitle)}</i></div>` : ''}
-            ${c.evidenceLevel ? `<div><b>근거 수준 —</b> ${escapeHtml(c.evidenceLevel)}</div>` : ''}
-            ${c.authors ? `<div><b>저자 —</b> ${escapeHtml(c.authors)}</div>` : ''}
+            ${c.source ? `<div><b>출처 —</b> ${highlightHtml(c.source, tokens)}${doiHtml}</div>` : ''}
+            ${c.originalTitle ? `<div><b>원제 —</b> <i>${highlightHtml(c.originalTitle, tokens)}</i></div>` : ''}
+            ${c.evidenceLevel ? `<div><b>근거 수준 —</b> ${highlightHtml(c.evidenceLevel, tokens)}</div>` : ''}
+            ${c.authors ? `<div><b>저자 —</b> ${highlightHtml(c.authors, tokens)}</div>` : ''}
           </div>
         </section>
       `;
@@ -2801,10 +2877,22 @@
 
     updateAlarmUI();
 
+    // Auto-sync on load (PUBLIC_SHEET_CSV_URL first, then remembered URL)
+    function autoSyncOnLoad() {
+      const target = (typeof PUBLIC_SHEET_CSV_URL === 'string' && PUBLIC_SHEET_CSV_URL.startsWith('https://'))
+        ? PUBLIC_SHEET_CSV_URL
+        : getSavedSheetUrl();
+      if (!target) return;
+      fetchAndMergeCsv(target).then((n) => {
+        if (n > 0) showToast(`최신 브리핑 ${n}건을 자동 동기화했습니다.`);
+      }).catch(() => {});
+    }
+
     // Init
     renderHeaderDates();
     renderArchiveReader();
     syncStyleInputs();
+    autoSyncOnLoad();
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
         if (state.view === 'studio') renderStudio();
