@@ -3309,11 +3309,12 @@
     });
 
     // ===== PUSH TO GOOGLE SHEETS (APPS SCRIPT WEB APP) =====
+    const DEFAULT_PUSH_URL = 'https://script.google.com/macros/s/AKfycbzsPODUsaJ6wthPPK8qGrSE2-2076jEXwjrbEl04zU7-ClnV9xGjzOhjBLlW3H4OjL-rw/exec';
     const PUSH_URL_KEY = 'vet_sheet_push_url_v1';
     const PUSH_TOKEN_KEY = 'vet_sheet_push_token_v1';
 
     document.getElementById('openPushModalBtn').addEventListener('click', () => {
-      const savedUrl = localStorage.getItem(PUSH_URL_KEY) || '';
+      const savedUrl = localStorage.getItem(PUSH_URL_KEY) || DEFAULT_PUSH_URL;
       const savedToken = localStorage.getItem(PUSH_TOKEN_KEY) || '';
       document.getElementById('pushUrlInput').value = savedUrl;
       document.getElementById('pushTokenInput').value = savedToken;
