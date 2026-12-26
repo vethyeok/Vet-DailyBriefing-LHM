@@ -1258,10 +1258,6 @@
         width: 100%;
       }
 
-      #exportJsonBtn {
-        grid-column: span 2;
-      }
-
       .admin-pill {
         width: 100%;
         display: inline-flex;
@@ -1332,6 +1328,7 @@
       </div>
       <div class="admin-group">
         <button id="openSyncModalBtn" class="admin-pill" type="button">시트 동기화</button>
+        <button id="openPushModalBtn" class="admin-pill" type="button">시트 전송</button>
         <button id="openEncryptModalBtn" class="admin-pill" type="button">PIN 암호화</button>
         <button id="importJsonBtn" class="admin-pill" type="button">JSON 가져오기</button>
         <button id="exportJsonBtn" class="admin-pill" type="button">JSON 내보내기</button>
@@ -1605,6 +1602,43 @@
         <button id="downloadIcsBtn" class="btn btn-turq btn-sm" type="button" style="flex:1;">캘린더 매일 알림(.ics)</button>
       </div>
       <button id="installPwaBtn" class="btn btn-primary hidden" type="button" style="width:100%; margin-top:12px;">앱으로 설치하기 (홈 화면 추가)</button>
+    </div>
+  </div>
+
+  <!-- ===== PUSH TO GOOGLE SHEETS MODAL (Apps Script Web App) ===== -->
+  <div id="pushModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pushModalTitle">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-head">
+        <div class="modal-title" id="pushModalTitle">Google Sheets 직접 전송 (Apps Script)</div>
+        <button class="modal-close" type="button" data-close="pushModal" aria-label="닫기">×</button>
+      </div>
+      <p style="font-size:13px; color:var(--text-sub); line-height:1.6; margin:0 0 14px;">
+        예약 브리핑 JSON을 붙여 넣어 원문 손실 없이 Google Sheets에 바로 적재합니다. <code>dateKey</code>가 있으면 <strong>Sheet 1</strong>, <code>paperKey</code>가 있으면 <strong>Sheet2</strong>로 자동 분류됩니다.
+      </p>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="pushUrlInput">Apps Script 웹 앱 URL</label>
+        <input id="pushUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="pushTokenInput">전송 토큰 (SECRET_TOKEN)</label>
+        <input id="pushTokenInput" type="password" inputmode="text" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="Apps Script에 설정한 비밀 토큰" />
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text-sub); margin-top:6px; cursor:pointer; font-weight:500;">
+          <input id="pushRememberToken" type="checkbox" style="width:auto; margin:0;" />
+          이 브라우저에 토큰 기억하기
+        </label>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px; flex-wrap:wrap;">
+          <label for="pushJsonInput" style="margin:0;">브리핑 JSON 붙여넣기</label>
+          <button id="pushLoadCurrentBtn" class="btn btn-soft btn-sm" type="button">현재 화면 브리핑 불러오기</button>
+        </div>
+        <textarea id="pushJsonInput" rows="7" placeholder='{"dateKey":"2026-12-26", ...} 또는 {"paperKey":"...", ...}' style="width:100%; border:1px solid rgba(15,23,42,0.12); background:#F8FAFC; border-radius:14px; padding:10px 12px; font-size:12.5px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; resize:vertical; box-sizing:border-box;"></textarea>
+      </div>
+      <div id="pushStatus" style="font-size:12.5px; margin-bottom:10px; min-height:18px; color:var(--text-sub);"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="pushSendBtn" class="btn btn-ultra" type="button" style="flex:1;">Google Sheets로 전송</button>
+        <button class="btn btn-soft" type="button" data-close="pushModal">닫기</button>
+      </div>
     </div>
   </div>
 
@@ -2711,31 +2745,41 @@
         ctx.fillText(`${issue.cover.footerDate || ''}   1 / ${totalPages}`, contentX + contentW, footerTextY);
       } else {
         const c = issue.cards[index - 1];
+        const tSize = state.style.titleSize;
         let y = cardY + 86;
-        const catText = c.category || '임상';
-        ctx.font = `700 28px ${fontStack}`;
-        const cw = ctx.measureText(catText).width + 54;
-        const ch = 58;
-        drawRoundRect(ctx, contentX, y, cw, ch, 999);
-        ctx.fillStyle = '#E6F9FA';
-        ctx.fill();
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = 'rgba(0, 141, 184, 0.25)';
-        ctx.stroke();
-        ctx.fillStyle = '#008DB8';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(catText, contentX + cw / 2, y + ch / 2 + 1);
+        if (issue.isPaper) {
+          // Skip redundant teal pill on paper cards; align page counter with section heading
+          y = cardY + 98;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.font = `600 28px ${fontStack}`;
+          ctx.fillStyle = '#64748B';
+          ctx.fillText(`${index + 1} / ${totalPages}`, contentX + contentW, y + tSize * 0.52);
+        } else {
+          const catText = c.category || '임상';
+          ctx.font = `700 28px ${fontStack}`;
+          const cw = ctx.measureText(catText).width + 54;
+          const ch = 58;
+          drawRoundRect(ctx, contentX, y, cw, ch, 999);
+          ctx.fillStyle = '#E6F9FA';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = 'rgba(0, 141, 184, 0.25)';
+          ctx.stroke();
+          ctx.fillStyle = '#008DB8';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(catText, contentX + cw / 2, y + ch / 2 + 1);
 
-        ctx.textAlign = 'right';
-        ctx.font = `600 28px ${fontStack}`;
-        ctx.fillStyle = '#64748B';
-        ctx.fillText(`${index + 1} / ${totalPages}`, contentX + contentW, y + ch / 2 + 1);
+          ctx.textAlign = 'right';
+          ctx.font = `600 28px ${fontStack}`;
+          ctx.fillStyle = '#64748B';
+          ctx.fillText(`${index + 1} / ${totalPages}`, contentX + contentW, y + ch / 2 + 1);
 
-        y += ch + 58;
+          y += ch + 58;
+        }
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        const tSize = state.style.titleSize;
         ctx.font = `800 ${tSize}px ${fontStack}`;
         ctx.fillStyle = '#0F172A';
         wrapKoreanLines(ctx, c.title || '', contentW).slice(0, 3).forEach((line) => {
@@ -3258,11 +3302,113 @@
     document.querySelectorAll('[data-close]').forEach((b) => {
       b.addEventListener('click', () => document.getElementById(b.dataset.close).classList.add('hidden'));
     });
-    ['syncModal', 'encryptModal'].forEach((id) => {
+    ['syncModal', 'encryptModal', 'pushModal'].forEach((id) => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) e.target.classList.add('hidden');
       });
     });
+
+    // ===== PUSH TO GOOGLE SHEETS (APPS SCRIPT WEB APP) =====
+    const PUSH_URL_KEY = 'vet_sheet_push_url_v1';
+    const PUSH_TOKEN_KEY = 'vet_sheet_push_token_v1';
+
+    document.getElementById('openPushModalBtn').addEventListener('click', () => {
+      const savedUrl = localStorage.getItem(PUSH_URL_KEY) || '';
+      const savedToken = localStorage.getItem(PUSH_TOKEN_KEY) || '';
+      document.getElementById('pushUrlInput').value = savedUrl;
+      document.getElementById('pushTokenInput').value = savedToken;
+      document.getElementById('pushRememberToken').checked = Boolean(savedToken);
+      document.getElementById('pushStatus').textContent = '';
+      document.getElementById('pushStatus').style.color = 'var(--text-sub)';
+      document.getElementById('pushModal').classList.remove('hidden');
+    });
+
+    document.getElementById('pushLoadCurrentBtn').addEventListener('click', () => {
+      const obj = state.mode === 'paper' ? currentPaper() : (state.archive[state.dateKey] || null);
+      if (!obj) { showToast('불러올 브리핑이 없습니다.'); return; }
+      document.getElementById('pushJsonInput').value = JSON.stringify(obj, null, 2);
+      document.getElementById('pushStatus').textContent = state.mode === 'paper'
+        ? '현재 임상 논문 브리핑(Sheet2 대상)을 불러왔습니다.'
+        : '현재 데일리 브리핑(Sheet 1 대상)을 불러왔습니다.';
+      document.getElementById('pushStatus').style.color = 'var(--text-sub)';
+    });
+
+    document.getElementById('pushSendBtn').addEventListener('click', async () => {
+      const url = document.getElementById('pushUrlInput').value.trim();
+      const token = document.getElementById('pushTokenInput').value.trim();
+      const remember = document.getElementById('pushRememberToken').checked;
+      const rawJson = document.getElementById('pushJsonInput').value.trim();
+      const statusEl = document.getElementById('pushStatus');
+      const btn = document.getElementById('pushSendBtn');
+
+      if (!url.startsWith('https://script.google.com/')) {
+        statusEl.textContent = '올바른 Apps Script 웹 앱 URL(https://script.google.com/...)을 입력해 주세요.';
+        statusEl.style.color = '#DC2626';
+        return;
+      }
+      if (!token) {
+        statusEl.textContent = 'Apps Script에 설정한 SECRET_TOKEN을 입력해 주세요.';
+        statusEl.style.color = '#DC2626';
+        return;
+      }
+      let payload;
+      try {
+        payload = JSON.parse(rawJson);
+      } catch (e) {
+        statusEl.textContent = '유효한 JSON 형식이 아닙니다. 코드 블록 안의 { ... } 전체를 붙여 넣어 주세요.';
+        statusEl.style.color = '#DC2626';
+        return;
+      }
+      if (!payload || typeof payload !== 'object' || (!payload.dateKey && !payload.paperKey)) {
+        statusEl.textContent = 'JSON에 dateKey(데일리 브리핑) 또는 paperKey(임상 논문)가 필요합니다.';
+        statusEl.style.color = '#DC2626';
+        return;
+      }
+
+      localStorage.setItem(PUSH_URL_KEY, url);
+      if (remember) localStorage.setItem(PUSH_TOKEN_KEY, token);
+      else localStorage.removeItem(PUSH_TOKEN_KEY);
+
+      btn.disabled = true;
+      btn.textContent = '전송 중...';
+      statusEl.textContent = 'Google Sheets로 전송하는 중입니다...';
+      statusEl.style.color = 'var(--text-sub)';
+
+      try {
+        // text/plain avoids CORS preflight on Google Apps Script Web Apps
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token, payload })
+        });
+        const result = await res.json();
+        if (!result || !result.ok) {
+          throw new Error((result && result.error) || '전송 실패');
+        }
+        // Merge into local app state immediately
+        if (payload.paperKey) {
+          state.paperArchive[payload.paperKey] = payload;
+          state.paperKey = payload.paperKey;
+        } else if (payload.dateKey) {
+          state.archive[payload.dateKey] = payload;
+          state.dateKey = payload.dateKey;
+        }
+        saveAll();
+        renderHeaderDates();
+        if (state.view === 'archive') renderArchiveReader();
+        const actionLabel = result.updated ? '업데이트' : '추가';
+        statusEl.textContent = `✓ ${result.sheet} (${result.key})에 ${actionLabel} 완료!`;
+        statusEl.style.color = '#0FA968';
+        showToast(`${result.sheet} 전송 완료 (${actionLabel})`);
+      } catch (err) {
+        statusEl.textContent = '전송 실패: ' + String(err.message || err);
+        statusEl.style.color = '#DC2626';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Google Sheets로 전송';
+      }
+    });
+
     document.getElementById('openSyncModalBtn').addEventListener('click', () => {
       updateSyncStatusBadge();
       document.getElementById('syncModal').classList.remove('hidden');
