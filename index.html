@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vet-DailyBriefing-LHM (데일리 브리핑)</title>
+  <link rel="preconnect" href="https://docs.google.com" crossorigin />
+  <link rel="dns-prefetch" href="https://docs.google.com" />
   <meta name="theme-color" content="#1E37D6" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -36,6 +38,78 @@
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ===== CIRCULAR LOADER & FADE-IN DOWN ===== */
+    .loading-spinner-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 72px 20px;
+    }
+    .brand-spinner {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 3.5px solid rgba(30, 55, 214, 0.12);
+      border-top-color: #1E37D6;
+      border-right-color: #00B4B8;
+      animation: vetSpin 0.78s linear infinite;
+    }
+    @keyframes vetSpin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes fadeInDown {
+      from {
+        opacity: 0;
+        transform: translateY(-14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .briefing-fade-in {
+      animation: fadeInDown 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* ===== CUSTOM BRAND SCROLLBAR ===== */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(30, 55, 214, 0.28) transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(30, 55, 214, 0.34), rgba(0, 180, 184, 0.38));
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+      transition: background 0.2s ease;
+    }
+    ::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active {
+      background: linear-gradient(180deg, #1E37D6, #00B4B8);
+      border: 1.5px solid transparent;
+      background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    @media (max-width: 600px) {
+      ::-webkit-scrollbar {
+        width: 4px;
+        height: 4px;
+      }
+      ::-webkit-scrollbar-thumb {
+        border: 0;
+      }
     }
 
     html, body {
@@ -1014,6 +1088,8 @@
     }
 
     .modal-card {
+      max-height: 88vh;
+      overflow-y: auto;
       width: 100%;
       max-width: 500px;
       background: rgba(255, 255, 255, 0.96);
@@ -1938,12 +2014,14 @@
       activeTab: 'paste'
     };
 
+    let hasCachedArchive = false;
     try {
       const savedArch = localStorage.getItem(ARCHIVE_KEY);
       if (savedArch) {
         const parsed = JSON.parse(savedArch);
         if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
           state.archive = parsed;
+          hasCachedArchive = true;
         }
       }
       const savedPapers = localStorage.getItem(PAPER_ARCHIVE_KEY);
@@ -3072,27 +3150,50 @@
       else badge.textContent = '미설정 (먼저 PIN 암호화로 링크 등록)';
     }
     async function fetchAndMergeCsv(csvUrl) {
-      const res = await fetch(csvUrl, { cache: 'no-store' });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7000);
+      let res;
+      try {
+        res = await fetch(csvUrl, { cache: 'no-cache', signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const rows = parseCsvRows(await res.text());
-      let count = 0; const keys = [];
+      let count = 0; let changed = false; const keys = [];
+      const prevKeys = Object.keys(state.archive).sort();
+      const prevLatest = prevKeys[prevKeys.length - 1] || '';
+      const wasOnLatest = !state.dateKey || state.dateKey === prevLatest;
       rows.forEach((cols) => cols.forEach((cell) => {
         const t = String(cell || '').trim();
         if (t.startsWith('{') && t.includes('"cards"')) {
           try {
             const entry = normalizeEntry(JSON.parse(t));
-            if (entry) { state.archive[entry.dateKey] = entry; keys.push(entry.dateKey); count++; }
+            if (entry) {
+              const prevStr = state.archive[entry.dateKey] ? JSON.stringify(state.archive[entry.dateKey]) : '';
+              const nextStr = JSON.stringify(entry);
+              if (prevStr !== nextStr) changed = true;
+              state.archive[entry.dateKey] = entry;
+              keys.push(entry.dateKey);
+              count++;
+            }
           } catch (e) {}
         }
       }));
       if (!count) throw new Error('시트에서 유효한 JSON 행을 찾지 못했습니다.');
       keys.sort();
-      state.dateKey = keys[keys.length - 1];
+      const nextLatest = keys[keys.length - 1];
+      if (wasOnLatest || !state.archive[state.dateKey]) {
+        state.dateKey = nextLatest;
+      }
+      hasCachedArchive = true;
       saveAll();
-      renderHeaderDates();
-      if (state.view === 'archive') renderArchiveReader();
-      else { syncStudioEditors(); renderStudio(); }
-      return count;
+      if (changed || !hasCachedArchive || state.dateKey !== prevLatest) {
+        renderHeaderDates();
+        if (state.view === 'archive') renderArchiveReader();
+        else { syncStudioEditors(); renderStudio(); }
+      }
+      return changed ? count : 0;
     }
 
     // ===== EVENT LISTENERS =====
@@ -3766,10 +3867,43 @@
 
     // Init
     applyModeUI();
-    renderHeaderDates();
-    renderArchiveReader();
+    const hasPublicCsv = (typeof PUBLIC_SHEET_CSV_URL === 'string' && PUBLIC_SHEET_CSV_URL.startsWith('https://')) || Boolean(getSavedSheetUrl());
+    if (state.mode === 'daily' && !hasCachedArchive && hasPublicCsv) {
+      const cardEl = document.getElementById('archiveReaderCard');
+      if (cardEl) {
+        cardEl.innerHTML = '<div class="loading-spinner-wrap" role="status" aria-label="불러오는 중"><div class="brand-spinner"></div></div>';
+      }
+    } else {
+      renderHeaderDates();
+      renderArchiveReader();
+    }
     syncStyleInputs();
-    autoSyncOnLoad();
+    function revealArchiveWithFade() {
+      renderHeaderDates();
+      renderArchiveReader();
+      const cardEl = document.getElementById('archiveReaderCard');
+      if (cardEl) {
+        cardEl.classList.remove('briefing-fade-in');
+        void cardEl.offsetWidth;
+        cardEl.classList.add('briefing-fade-in');
+      }
+    }
+    if (state.mode === 'daily' && !hasCachedArchive && hasPublicCsv) {
+      const target = (typeof PUBLIC_SHEET_CSV_URL === 'string' && PUBLIC_SHEET_CSV_URL.startsWith('https://'))
+        ? PUBLIC_SHEET_CSV_URL
+        : getSavedSheetUrl();
+      fetchAndMergeCsv(target).then((n) => {
+        revealArchiveWithFade();
+        if (n > 0) showToast(`최신 브리핑 ${n}건을 불러왔습니다.`);
+      }).catch(() => {
+        revealArchiveWithFade();
+      });
+      if (typeof PUBLIC_SHEET2_CSV_URL === 'string' && PUBLIC_SHEET2_CSV_URL.startsWith('https://')) {
+        fetchAndMergePaperCsv(PUBLIC_SHEET2_CSV_URL).catch(() => {});
+      }
+    } else {
+      autoSyncOnLoad();
+    }
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
         if (state.view === 'studio') renderStudio();
