@@ -2740,11 +2740,29 @@
         });
         if (isPaperIssue) y += 12;
 
-        ctx.font = `500 32px ${fontStack}`;
-        ctx.fillStyle = '#64748B';
         const focusPrefix = issue.cover.focusPrefix || '오늘의 집중 과목: ';
-        ctx.fillText(`${focusPrefix}${issue.cover.focus || ''}`, contentX, y);
-        y += 74;
+        const focusFull = `${focusPrefix}${issue.cover.focus || ''}`;
+        let focusPx = 32;
+        let focusLines = [];
+        while (focusPx >= 24) {
+          ctx.font = `500 ${focusPx}px ${fontStack}`;
+          focusLines = wrapKoreanLines(ctx, focusFull, contentW);
+          if (focusLines.length <= 2) break;
+          focusPx -= 2;
+        }
+        if (focusLines.length > 2) {
+          focusLines = focusLines.slice(0, 2);
+          let last = focusLines[1];
+          while (ctx.measureText(last + '…').width > contentW && last.length > 2) last = last.slice(0, -1);
+          focusLines[1] = last.trim() + '…';
+        }
+        ctx.fillStyle = '#64748B';
+        const focusLineH = Math.round(focusPx * 1.4);
+        focusLines.forEach((fline) => {
+          ctx.fillText(fline, contentX, y);
+          y += focusLineH;
+        });
+        y += 28;
 
         drawRoundRect(ctx, contentX, y, contentW, 10, 999);
         ctx.fillStyle = makeBrandGradient(ctx, contentX, y, contentX + contentW, y);
@@ -2757,29 +2775,45 @@
           ctx.fillText(issue.cover.listHeading || '오늘의 핵심', contentX, y);
           y += 68;
 
-          const availH = footerLineY - y - 24;
-          const step = Math.min(92, Math.max(66, availH / Math.max(issue.cards.length, 1)));
+          const availH = footerLineY - y - 20;
+          const count = Math.max(issue.cards.length, 1);
+          const maxStep = availH / count;
+          const tocPx = maxStep >= 98 ? 30 : 27;
+          const tocLineH = Math.round(tocPx * 1.32);
+          const maxW = contentW - 72;
+          let curY = y;
           issue.cards.forEach((c, i) => {
-            const midY = y + i * step + 22;
+            ctx.font = `600 ${tocPx}px ${fontStack}`;
+            let lines = wrapKoreanLines(ctx, c.title || '', maxW);
+            const allow2 = maxStep >= tocLineH * 2 + 12;
+            const maxLines = allow2 ? 2 : 1;
+            if (lines.length > maxLines) {
+              lines = lines.slice(0, maxLines);
+              let last = lines[maxLines - 1];
+              while (ctx.measureText(last + '…').width > maxW && last.length > 2) last = last.slice(0, -1);
+              lines[maxLines - 1] = last.trim() + '…';
+            }
+            const midY = curY + Math.min(24, tocLineH / 2);
             const isEven = i % 2 === 1;
             ctx.beginPath();
-            ctx.arc(contentX + 24, midY, 24, 0, Math.PI * 2);
+            ctx.arc(contentX + 24, midY, 22, 0, Math.PI * 2);
             ctx.fillStyle = isEven ? '#E6F9FA' : '#EEF2FF';
             ctx.fill();
-            ctx.font = `800 22px ${fontStack}`;
+            ctx.font = `800 20px ${fontStack}`;
             ctx.fillStyle = isEven ? '#008DB8' : '#1E37D6';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(String(i + 1).padStart(2, '0'), contentX + 24, midY + 1);
 
             ctx.textAlign = 'left';
-            ctx.font = `600 32px ${fontStack}`;
+            ctx.textBaseline = 'top';
+            ctx.font = `600 ${tocPx}px ${fontStack}`;
             ctx.fillStyle = '#0F172A';
-            let label = c.title || '';
-            const maxW = contentW - 72;
-            while (ctx.measureText(label).width > maxW && label.length > 2) label = label.slice(0, -1);
-            if (label !== (c.title || '')) label = label.trim() + '…';
-            ctx.fillText(label, contentX + 68, midY + 1);
+            const textStartY = midY - (lines.length === 1 ? tocPx * 0.56 : tocPx * 0.62);
+            lines.forEach((ln, li) => {
+              ctx.fillText(ln, contentX + 68, textStartY + li * tocLineH);
+            });
+            curY += maxStep;
           });
         } else {
           // Paper cover: compact vertical layout without TOC list or top badge
@@ -2871,31 +2905,90 @@
         ctx.fill();
         y += 64;
 
-        const bSize = state.style.bodySize;
-        const bLead = bSize * state.style.lineHeight;
-        ctx.font = `400 ${bSize}px ${fontStack}`;
-        ctx.fillStyle = '#0F172A';
-        wrapKoreanLines(ctx, c.body || '', contentW).forEach((line) => {
-          if (y + bLead < footerLineY - 190) {
-            ctx.fillText(line, contentX, y);
-            y += bLead;
-          }
-        });
-
+        // Measure source & originalTitle first (bottom-up) so body never collides or clips
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
         ctx.font = `400 24px ${fontStack}`;
-        const origLines = wrapKoreanLines(ctx, c.originalTitle || '', contentW).slice(0, 3);
+        let origLines = wrapKoreanLines(ctx, c.originalTitle || '', contentW);
+        if (origLines.length > 3) {
+          origLines = origLines.slice(0, 3);
+          let last = origLines[2];
+          while (ctx.measureText(last + '…').width > contentW && last.length > 2) last = last.slice(0, -1);
+          origLines[2] = last.trim() + '…';
+        }
         const origLineH = 34;
-        const citeY = footerLineY - 40 - origLines.length * origLineH;
+        const origBlockBottom = footerLineY - 34;
+        const origBlockTop = origBlockBottom - origLines.length * origLineH;
+
+        let srcLines = [];
+        let srcPx = 26;
+        const srcLineHBase = () => Math.round(srcPx * 1.32);
+        if (c.source) {
+          const srcFull = `출처 ${c.source}`;
+          while (srcPx >= 22) {
+            ctx.font = `600 ${srcPx}px ${fontStack}`;
+            srcLines = wrapKoreanLines(ctx, srcFull, contentW);
+            if (srcLines.length <= 2) break;
+            srcPx -= 2;
+          }
+          if (srcLines.length > 2) {
+            srcLines = srcLines.slice(0, 2);
+            let last = srcLines[1];
+            while (ctx.measureText(last + '…').width > contentW && last.length > 2) last = last.slice(0, -1);
+            srcLines[1] = last.trim() + '…';
+          }
+        }
+        const srcLineH = srcLineHBase();
+        const srcGap = origLines.length > 0 ? 12 : 0;
+        const srcBottom = origBlockTop - srcGap;
+        const citeTopY = srcLines.length > 0 ? srcBottom - srcLines.length * srcLineH : origBlockTop;
+
+        // Auto-fit body font size into available vertical space above citation block
+        const bodyAvailH = Math.max(120, citeTopY - y - 34);
+        let bSize = state.style.bodySize;
+        const minBodySize = 24;
+        let bLead = bSize * state.style.lineHeight;
+        let bodyLines = [];
+        while (bSize >= minBodySize) {
+          ctx.font = `400 ${bSize}px ${fontStack}`;
+          bLead = bSize * state.style.lineHeight;
+          bodyLines = wrapKoreanLines(ctx, c.body || '', contentW);
+          if (bodyLines.length * bLead <= bodyAvailH) break;
+          bSize -= 2;
+        }
+        if (bSize < minBodySize) {
+          bSize = minBodySize;
+          ctx.font = `400 ${bSize}px ${fontStack}`;
+          bLead = bSize * Math.min(state.style.lineHeight, 1.48);
+          bodyLines = wrapKoreanLines(ctx, c.body || '', contentW);
+        }
+        const maxBodyLines = Math.max(1, Math.floor(bodyAvailH / bLead));
+        if (bodyLines.length > maxBodyLines) {
+          bodyLines = bodyLines.slice(0, maxBodyLines);
+          let last = bodyLines[maxBodyLines - 1];
+          while (ctx.measureText(last + '…').width > contentW && last.length > 2) last = last.slice(0, -1);
+          bodyLines[maxBodyLines - 1] = last.trim() + '…';
+        }
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#0F172A';
+        bodyLines.forEach((line) => {
+          ctx.fillText(line, contentX, y);
+          y += bLead;
+        });
+
+        // Draw citation block at bottom
+        ctx.textBaseline = 'bottom';
+        ctx.font = `400 24px ${fontStack}`;
         ctx.fillStyle = '#64748B';
         origLines.forEach((line, i) => {
-          ctx.fillText(line, contentX, footerLineY - 36 - (origLines.length - 1 - i) * origLineH);
+          ctx.fillText(line, contentX, origBlockBottom - (origLines.length - 1 - i) * origLineH);
         });
-        if (c.source) {
-          ctx.font = `600 27px ${fontStack}`;
+        if (srcLines.length > 0) {
+          ctx.font = `600 ${srcPx}px ${fontStack}`;
           ctx.fillStyle = '#475569';
-          ctx.fillText(`출처 ${c.source}`, contentX, citeY - 10);
+          srcLines.forEach((line, i) => {
+            ctx.fillText(line, contentX, srcBottom - (srcLines.length - 1 - i) * srcLineH);
+          });
         }
 
         ctx.beginPath();
